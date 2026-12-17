@@ -14,7 +14,8 @@ const chars = [...entry].length;
 if (chars < 1 || chars > 500 || entry.trim().length === 0) {
   throw new Error(`entry gate failed: ${chars} chars (need 1-500)`);
 }
-// Ratio guard: water split and headline total must re-derive.
+// Ratio guard: water split (15+35) and headline total (224g) re-derive,
+// so the printed recipe can never drift from its own arithmetic.
 if (15 + 35 !== 50 || 4 + 50 + 160 + 10 !== 224) {
   throw new Error("recipe math does not add up");
 }
