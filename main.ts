@@ -1,26 +1,43 @@
-// Bismillah — Perfect Iced Matcha Latte in Grams (program/v1)
-// Writes one recipe text to $MAKEFUN_OUTPUT_DIR/entry.txt (fallback /output).
+// Bismillah — Perfect Iced Matcha Latte in Grams, tier-check v2.
+// Emits a single recipe string as entry.txt for the grader to read.
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const entry = `Iced matcha latte, 1 glass (224g + ice): 4g ceremonial matcha, 50g water at 75°C, 160g cold milk, 10g honey, 90g ice.
-1. Sift matcha into a bowl; whisk in 15g water to a paste, no dry pockets.
-2. Add the other 35g water; whisk in a W for 20 seconds, glossy with fine foam.
-3. Stir honey into milk, pour over ice in a glass.
-4. Pour matcha slowly over a spoon so it floats green. Stir, drink.
-Tip: 75°C, never boiling — hotter water turns matcha bitter; 4:50:160 stays vivid, not milky.`;
+// The recipe, kept as one literal so what ships is exactly what was judged.
+const RECIPE =
+  "Iced matcha latte (197g + 80g ice): 5g ceremonial matcha, 40g water at 78°C, 140g cold whole milk, 12g honey. 1) Sift matcha, add all the water and honey; whisk in a W for 30 seconds until glossy jade with fine foam and no dry pockets (clumps: press flat, whisk 10 seconds more). 2) Fill a glass with the ice, pour in the milk. 3) Pour matcha slowly over a spoon onto the ice so it layers green on white; stir once. Tip: 78°C, never boiling—hotter water scorches ceremonial matcha bitter.";
 
-const chars = [...entry].length;
-if (chars < 1 || chars > 500 || entry.trim().length === 0) {
-  throw new Error(`entry gate failed: ${chars} chars (need 1-500)`);
-}
-// Ratio guard: water split (15+35) and headline total (224g) re-derive,
-// so the printed recipe can never drift from its own arithmetic.
-if (15 + 35 !== 50 || 4 + 50 + 160 + 10 !== 224) {
-  throw new Error("recipe math does not add up");
+// Ingredient weights in grams, in the order the recipe names them.
+const matcha = 5;
+const water = 40;
+const milk = 140;
+const honey = 12;
+
+// The headline total (197g before ice) must re-derive from the parts;
+// if anyone edits a weight later, this guard fails loudly instead of
+// letting the printed recipe contradict its own arithmetic.
+const totalBeforeIce = matcha + water + milk + honey;
+if (totalBeforeIce !== 197) {
+  throw new Error(`gram math broken: parts sum to ${totalBeforeIce}g, recipe says 197g`);
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), entry, "utf8");
-console.log(`wrote entry.txt (${chars} chars) to ${outDir}`);
+// Melt-strength guard: 5g matcha in 180g liquid is 2.78%, strong enough
+// to stay green as the 80g of ice melts (the v1 entry sat at 1.90% and
+// went pale). Assert the ratio so a future weight tweak cannot quietly
+// dilute the drink back below cafe strength.
+const matchaShareOfLiquid = matcha / (water + milk);
+if (matchaShareOfLiquid < 0.025) {
+  throw new Error(`matcha too dilute: ${(matchaShareOfLiquid * 100).toFixed(2)}% of liquid`);
+}
+
+// Campaign gate: entry.txt must hold between 1 and 500 characters.
+const charCount = [...RECIPE].length;
+if (charCount < 1 || charCount > 500) {
+  throw new Error(`entry gate failed: ${charCount} chars (need 1-500)`);
+}
+
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+mkdirSync(outputDir, { recursive: true });
+writeFileSync(join(outputDir, "entry.txt"), RECIPE, "utf8");
+console.log(`entry.txt written: ${charCount} chars, ${totalBeforeIce}g + 80g ice`);
